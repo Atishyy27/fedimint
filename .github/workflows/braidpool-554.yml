@@ -1,0 +1,20 @@
+name: braidpool-554-count
+on: [push]
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with: { repository: Atishyy27/braidpool, ref: fb6a26208a3022d09894dde8906cca9eec75c6c5 }
+      - run: sudo apt-get update && sudo apt-get install -y capnproto libcapnp-dev
+      - run: rustup toolchain install stable --profile minimal && rustup override set stable
+      - run: |
+          python3 - <<'P'
+          import re
+          f='node/src/committed_metadata/mod.rs'; s=open(f).read()
+          n,c=re.subn(r"(fn check_len\([^{]*\{\n    if len > max as u64) \{", r"\1 && false {", s); assert c==1,c
+          open(f,'w').write(n)
+          P
+          git diff
+      - run: cargo test --workspace
