@@ -1,0 +1,24 @@
+name: braidpool-check
+on: [push]
+env:
+  SHA: 2226f2e046fdd71787ee165c731ff92472d30dfc
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: fmt, tc: stable, cmd: "cargo fmt --all -- --check" }
+          - { name: check, tc: stable, cmd: "cargo check --manifest-path Cargo.toml" }
+          - { name: msrv, tc: "1.88", cmd: "cargo check --workspace" }
+          - { name: test, tc: stable, cmd: "cargo test --workspace" }
+    name: ${{ matrix.name }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { repository: Atishyy27/braidpool, ref: "${{ env.SHA }}" }
+      - run: test "$(git rev-parse HEAD)" = "$SHA"
+      - run: sudo apt-get update && sudo apt-get install -y capnproto libcapnp-dev
+      - run: rustup toolchain install ${{ matrix.tc }} --profile minimal -c rustfmt && rustup override set ${{ matrix.tc }}
+      - run: ${{ matrix.cmd }}
