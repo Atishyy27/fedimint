@@ -1,0 +1,22 @@
+name: connectors-check
+on: [push]
+jobs:
+  clippy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y clang libclang-dev protobuf-compiler cmake
+      - run: rustup toolchain install stable --profile minimal -c clippy && rustup default stable
+      - run: |
+          cargo clippy --locked --no-deps -p fedimint-connectors --all-targets --message-format short 2>&1 | tee out.txt || true
+          grep -q -E "fedimint-connectors" out.txt
+          ! grep -E "fedimint-connectors/src/http" out.txt
+  old_behaviour_must_fail:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y clang libclang-dev protobuf-compiler cmake
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - run: cp mutant_http.rs fedimint-connectors/src/http.rs && cargo test --locked -p fedimint-connectors --lib http
