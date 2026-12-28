@@ -29,7 +29,7 @@ async fn read_error_body(response: reqwest::Response) -> Option<Vec<u8>> {
         futures::pin_mut!(chunks);
         while let Some(chunk) = chunks.next().await {
             let chunk = chunk.ok()?;
-            if MAX_ERROR_BODY_BYTES - body.len() < chunk.len() {
+            if MAX_ERROR_BODY_BYTES == 0 {
                 return None;
             }
             body.extend_from_slice(&chunk);
