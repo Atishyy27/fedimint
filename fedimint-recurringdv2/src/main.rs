@@ -261,7 +261,7 @@ async fn create_contract_and_fetch_invoice(
         .map_err(|err| {
             // The error can quote the gateway's response, which is not for the payer to see
             warn!(%gateway, err = %err.fmt_compact(), "Gateway failed to create an invoice");
-            anyhow!("Gateway failed to create an invoice")
+            anyhow!(err)
         })?;
 
     ensure!(
