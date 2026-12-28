@@ -34,7 +34,7 @@ use tokio::select;
 use tokio::sync::{broadcast, oneshot, watch};
 use tokio::task::yield_now;
 
-use super::{Client, ModuleRecoveryFuture, RecoveryStatus};
+use super::{Client, ModuleRecoveryFactory, ModuleRecoveryFuture, RecoveryStatus};
 use crate::ClientHandle;
 use crate::db::ClientModuleRecovery;
 use crate::error::RecoveryError;
@@ -61,6 +61,17 @@ fn is_recovery_failure(error: &ClientModuleError) -> bool {
 struct ModuleRecoveries {
     task: Pin<Box<dyn Future<Output = ()>>>,
     status_receiver: watch::Receiver<BTreeMap<ModuleInstanceId, RecoveryStatus>>,
+}
+
+/// A recovery whose only attempt is `recovery`, for tests that never retry it.
+fn single_attempt(
+    recovery: ModuleRecoveryFuture,
+    progress_receiver: watch::Receiver<RecoveryProgress>,
+) -> ModuleRecoveryFactory {
+    let mut attempt = Some((recovery, progress_receiver));
+    Box::new(move |_progress: RecoveryProgress| {
+        attempt.take().expect("Recovery must not be retried")
+    })
 }
 
 fn run_module_recoveries() -> ModuleRecoveries {
@@ -117,9 +128,19 @@ fn run_module_recoveries() -> ModuleRecoveries {
             db,
             log_ordering_wakeup_tx,
             recovery_sender,
-            module_recoveries,
-            module_recovery_progress_receivers,
+            module_recoveries
+                .into_iter()
+                .map(|(module_instance_id, recovery)| {
+                    let progress_receiver =
+                        module_recovery_progress_receivers[&module_instance_id].clone();
+                    (
+                        module_instance_id,
+                        single_attempt(recovery, progress_receiver),
+                    )
+                })
+                .collect(),
             module_kinds,
+            TaskGroup::new().make_handle(),
         )
         .await;
     });
@@ -256,18 +277,19 @@ fn run_single_module_recovery(
         db.clone(),
         log_ordering_wakeup_tx,
         recovery_sender,
-        [(FAILING_MODULE_INSTANCE_ID, recovery)]
-            .into_iter()
-            .collect(),
-        [(FAILING_MODULE_INSTANCE_ID, module_progress_receiver)]
-            .into_iter()
-            .collect(),
+        [(
+            FAILING_MODULE_INSTANCE_ID,
+            single_attempt(recovery, module_progress_receiver),
+        )]
+        .into_iter()
+        .collect(),
         [(
             FAILING_MODULE_INSTANCE_ID,
             ModuleKind::from_static_str("failing"),
         )]
         .into_iter()
         .collect(),
+        TaskGroup::new().make_handle(),
     ));
 
     SingleModuleRecovery {
@@ -638,6 +660,7 @@ async fn recovery_failure_wins_if_completion_is_also_observable() {
                         total: 10,
                     },
                     error: Arc::new(ClientModuleError::other(RecoveryFailure)),
+                    retry: Arc::default(),
                 },
             ),
             (
@@ -722,6 +745,7 @@ async fn failed_status_is_not_overwritten_by_late_module_progress() {
         RecoveryStatus::Failed {
             last_progress,
             error,
+            ..
         } => {
             assert_eq!(
                 progress_tuple(*last_progress),
@@ -792,6 +816,7 @@ async fn wait_for_module_kind_recovery_reports_failure_despite_other_kind_failin
             RecoveryStatus::Failed {
                 last_progress: in_progress,
                 error: Arc::new(ClientModuleError::other(RecoveryFailure)),
+                retry: Arc::default(),
             },
         );
     });
@@ -804,6 +829,7 @@ async fn wait_for_module_kind_recovery_reports_failure_despite_other_kind_failin
             RecoveryStatus::Failed {
                 last_progress: in_progress,
                 error: Arc::new(ClientModuleError::other("other module recovery went wrong")),
+                retry: Arc::default(),
             },
         );
     });
