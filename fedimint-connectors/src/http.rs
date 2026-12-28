@@ -47,7 +47,7 @@ fn error_body_excerpt(body: &[u8]) -> Option<String> {
     if serde_json::from_slice::<Value>(body).is_ok() {
         return None;
     }
-    let text = String::from_utf8_lossy(body).replace(char::is_control, " ");
+    let text = String::from_utf8_lossy(body).into_owned();
     let text = text.trim();
     if text.is_empty() {
         return None;
