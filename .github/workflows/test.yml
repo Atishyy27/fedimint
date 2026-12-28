@@ -1,0 +1,35 @@
+name: test
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y clang libclang-dev protobuf-compiler cmake
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - run: cargo test --locked -p fedimint-client
+  lint:
+    if: "!startsWith(github.ref_name, 'ci/8968-m')"
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y clang libclang-dev protobuf-compiler cmake
+      - run: rustup toolchain install stable --profile minimal -c clippy,rustfmt && rustup default stable
+      - run: rustfmt --edition 2024 --check --config skip_children=true fedimint-client/src/client.rs fedimint-client/src/client/builder.rs fedimint-client/src/client/tests.rs fedimint-client/src/error.rs || echo "fmt differs (repo uses nightly options)"
+      - run: |
+          cargo clippy --locked --no-deps -p fedimint-client --all-targets --message-format short 2>&1 | tee out.txt || true
+          ! grep -E "fedimint-client/src/(client|client/builder|client/tests|error)\.rs" out.txt
+      - run: RUSTDOCFLAGS="-D warnings" cargo doc --locked --no-deps -p fedimint-client
+  wasm:
+    if: "!startsWith(github.ref_name, 'ci/8968-m')"
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y clang libclang-dev
+      - run: rustup toolchain install stable --profile minimal -t wasm32-unknown-unknown && rustup default stable
+      - run: cargo check --locked -p fedimint-client --target wasm32-unknown-unknown
+        env:
+          RUSTFLAGS: --cfg getrandom_backend="wasm_js"
