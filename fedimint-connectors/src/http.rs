@@ -44,7 +44,7 @@ async fn read_error_body(response: reqwest::Response) -> Option<Vec<u8>> {
 /// A printable, length-capped excerpt of a plain-text error body, or `None` if
 /// it is JSON or has no text worth showing.
 fn error_body_excerpt(body: &[u8]) -> Option<String> {
-    if serde_json::from_slice::<Value>(body).is_ok() {
+    if body.len() > MAX_ERROR_BODY_BYTES {
         return None;
     }
     let text = String::from_utf8_lossy(body).replace(char::is_control, " ");

@@ -1,0 +1,41 @@
+name: test
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y clang libclang-dev protobuf-compiler cmake
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - run: cargo test --locked -p fedimint-connectors --lib
+      - run: cargo test --locked -p fedimint-recurringdv2
+      - name: full independent test set
+        if: github.event_name == 'pull_request'
+        run: |
+          cp ci_extra_http_tests.rs fedimint-connectors/src/http/http_tests.rs
+          cargo test --locked -p fedimint-connectors --lib http_tests
+  lint:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y clang libclang-dev protobuf-compiler cmake
+      - run: rustup toolchain install stable --profile minimal -c clippy,rustfmt && rustup default stable
+      - run: rustfmt --edition 2024 --check fedimint-connectors/src/http/http_tests.rs fedimint-recurringdv2/src/main_tests.rs
+      - run: |
+          cargo clippy --locked --no-deps -p fedimint-connectors -p fedimint-recurringdv2 --all-targets --message-format short 2>&1 | tee out.txt || true
+          grep -q "Finished\|fedimint-recurringdv2" out.txt
+          ! grep -E "fedimint-connectors/src/http|fedimint-recurringdv2/src" out.txt
+  wasm:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y clang libclang-dev
+      - run: rustup toolchain install stable --profile minimal -t wasm32-unknown-unknown && rustup default stable
+      - run: cargo check --locked -p fedimint-connectors --target wasm32-unknown-unknown
+        env:
+          RUSTFLAGS: --cfg getrandom_backend="wasm_js"
