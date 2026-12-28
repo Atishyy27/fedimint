@@ -1,0 +1,15 @@
+name: braidpool-554-split
+on: [push]
+env: { SHA: 397421e7aa4379cdbb1c735a2689eff766fffb45 }
+jobs:
+  first-commit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with: { repository: Atishyy27/braidpool, ref: "${{ env.SHA }}" }
+      - run: test "$(git rev-parse HEAD)" = "$SHA"
+      - run: sudo apt-get update && sudo apt-get install -y capnproto libcapnp-dev
+      - run: rustup toolchain install stable --profile minimal -c rustfmt && rustup override set stable
+      - run: cargo fmt --all -- --check
+      - run: cargo test --workspace
