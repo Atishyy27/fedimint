@@ -149,7 +149,7 @@ impl IGatewayConnection for HttpConnection {
                 let excerpt = read_error_body(response)
                     .await
                     .and_then(|body| error_body_excerpt(&body))
-                    .map(|excerpt| format!(": {excerpt}"))
+                    .map(|_| String::new())
                     .unwrap_or_default();
                 Err(ServerError::InvalidRequest(format!(
                     "HTTP request returned unexpected status: {status}{excerpt}"
