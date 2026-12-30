@@ -2264,7 +2264,7 @@ impl Client {
         for retry in &retries {
             // Unlike `notify_waiters`, this is remembered if the recovery task
             // isn't waiting for it yet.
-            retry.notify_one();
+            retry.notify_waiters();
         }
 
         let retries_running = async {
