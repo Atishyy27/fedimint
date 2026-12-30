@@ -1,0 +1,36 @@
+name: bolna-fix
+on: push
+permissions:
+  contents: read
+env:
+  SHA: 8c31812efcb0980811f4e10103230ce7f4cc2544
+jobs:
+  pytest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: {repository: Atishyy27/bolna, ref: 8c31812efcb0980811f4e10103230ce7f4cc2544}
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.10'}
+      - run: test "$(git rev-parse HEAD)" = "$SHA" && pip install -e '.[dev]'
+      - run: pytest
+  new-tests-on-master:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: {repository: Atishyy27/bolna, ref: 8c31812efcb0980811f4e10103230ce7f4cc2544, fetch-depth: 0}
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.10'}
+      - run: git checkout 8a3ecab -- bolna && pip install -e '.[dev]'
+      - run: pytest tests/test_gemini_tool_call_history.py tests/test_pre_call_webhook.py | tee out.txt; grep -q "12 failed" out.txt
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: {repository: Atishyy27/bolna, ref: 8c31812efcb0980811f4e10103230ce7f4cc2544}
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.10'}
+      - run: pip install ruff pre-commit bandit==1.9.4
+      - run: ruff check . && ruff format --check .
+      - run: pre-commit run requirements-txt-fixer --files requirements.txt
+      - run: bandit -r bolna --severity-level medium --confidence-level high
