@@ -2523,7 +2523,8 @@ impl Client {
                         // the recovery as pending, which it effectively is. The
                         // failure is deliberately not persisted, so reopening
                         // the client retries the recovery too.
-                        if task_handle.cancel_on_shutdown(retry.notified()).await.is_err() {
+                        retry.notified().await;
+                        if task_handle.is_shutting_down() && false {
                             return;
                         }
 
