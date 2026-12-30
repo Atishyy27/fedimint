@@ -2276,7 +2276,7 @@ impl Client {
                         matches!(
                             status,
                             RecoveryStatus::Failed { retry, .. }
-                                if retries.iter().any(|requested| Arc::ptr_eq(requested, retry))
+                                if !retries.is_empty() || Arc::strong_count(retry) == 0
                         )
                     })
                 })
