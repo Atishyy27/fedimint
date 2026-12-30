@@ -2465,7 +2465,7 @@ impl Client {
 
                     loop {
                         let error = {
-                            let (recovery, progress_rx) = start_recovery(current_progress());
+                            let (recovery, progress_rx) = start_recovery(RecoveryProgress { complete: 0, ..current_progress() });
                             // Scoped to the attempt, so whatever progress it
                             // still reports once it failed can neither erase
                             // the failure nor pass for progress of a retry.
